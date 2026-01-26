@@ -13,6 +13,16 @@ FROM ghcr.io/ublue-os/bazzite:stable
 # Copy your logo into /usr/share/pixmaps
 COPY assets/romos-logo.png /usr/share/pixmaps/romos-logo.png
 
+# Copy your logo to GRUB theme folder
+COPY assets/romos-logo.png /boot/grub/themes/romos-logo.png
+
+# Set GRUB background and rebuild config
+RUN echo "GRUB_BACKGROUND=/boot/grub/themes/romos-logo.png" >> /etc/default/grub \
+    && grub2-mkconfig -o /boot/grub2/grub.cfg
+
+# Copy logo for desktop environment
+COPY assets/romos-logo.png /usr/share/icons/hicolor/256x256/apps/romos-logo.png
+
 ### UPDATE OS METADATA
 # Set system logo and optionally a custom pretty name
 RUN echo "LOGO=/usr/share/pixmaps/romos-logo.png" >> /usr/lib/os-release \
