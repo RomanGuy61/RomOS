@@ -13,9 +13,6 @@ FROM ghcr.io/ublue-os/bazzite:stable
 # Copy your logo into /usr/share/pixmaps
 COPY assets/romos-logo.png /usr/share/pixmaps/romos-logo.png
 
-# Copy wallpapers into backgrounds folder
-COPY assets/wallpapers/ /usr/share/backgrounds/
-
 ### UPDATE OS METADATA
 # Set system logo and optionally a custom pretty name
 RUN echo "LOGO=/usr/share/pixmaps/romos-logo.png" >> /usr/lib/os-release \
