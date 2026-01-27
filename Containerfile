@@ -1,41 +1,69 @@
-# Allow build scripts to be referenced without being copied into the final image
+# ============================================
+# Stage 1: Context (build scripts only)
+# ============================================
 FROM scratch AS ctx
 COPY build_files /
 
-# Base Image
+# ============================================
+# Stage 2: Base Image
+# ============================================
 FROM ghcr.io/ublue-os/bazzite:stable
 
-### [IM]MUTABLE /opt
-# Uncomment if you want /opt to be writable for packages
-# RUN rm /opt && mkdir /opt
+# ============================================
+# KDE / PLASMA BRANDING (Meta / Start Menu)
+# ============================================
 
-### COPY CUSTOM ASSETS
-# Copy your logo into /usr/share/pixmaps
-COPY assets/romos-logo.png /usr/share/pixmaps/romos-logo.png
+# High-resolution app icons (PNG, no SVG required)
+COPY assets/kde/romos-256.png  /usr/share/icons/hicolor/256x256/apps/romos.png
+COPY assets/kde/romos-512.png  /usr/share/icons/hicolor/512x512/apps/romos.png
+COPY assets/kde/romos-1024.png /usr/share/icons/hicolor/1024x1024/apps/romos.png
 
-# Copy your logo to GRUB theme folder
-COPY assets/romos-logo.png /boot/grub/themes/romos-logo.png
+RUN gtk-update-icon-cache -f /usr/share/icons/hicolor || true
 
-# Set GRUB background and rebuild config
-RUN echo "GRUB_BACKGROUND=/boot/grub/themes/romos-logo.png" >> /etc/default/grub \
-    && grub2-mkconfig -o /boot/grub2/grub.cfg
+# Force KDE Kickoff to use the RomOS icon
+RUN sed -i \
+  's|<entry name="icon" type="String"></entry>|<entry name="icon" type="String">romos</entry>|' \
+  /usr/share/plasma/plasmoids/org.kde.plasma.kickoff/contents/config/main.xml
 
-# Copy logo for desktop environment
-COPY assets/romos-logo.png /usr/share/icons/hicolor/256x256/apps/romos-logo.png
+# ============================================
+# OS METADATA (About System, Neofetch)
+# ============================================
+RUN printf '%s\n' \
+  'NAME="RomOS"' \
+  'PRETTY_NAME="RomOS"' \
+  'ID=romos' \
+  'LOGO=romos' \
+  > /usr/lib/os-release
 
-### UPDATE OS METADATA
-# Set system logo and optionally a custom pretty name
-RUN echo "LOGO=/usr/share/pixmaps/romos-logo.png" >> /usr/lib/os-release \
-    && echo 'PRETTY_NAME="RomOS Customized"' >> /usr/lib/os-release
+# ============================================
+# PLYMOUTH BOOT SPLASH (BOOT LOGO)
+# ============================================
 
-### MODIFICATIONS
-# Run the build script from the scratch stage
+# Replace the default Bazzite Plymouth logo
+# PNG recommended: transparent background, 256–512px
+COPY assets/plymouth/romos.png \
+  /usr/share/plymouth/themes/bazzite/logo.png
+
+# (Optional) Also replace the fallback spinner image
+# COPY assets/plymouth/romos.png \
+#   /usr/share/plymouth/themes/spinner/watermark.png
+
+# ============================================
+# OPTIONAL: DEFAULT WALLPAPER (KDE)
+# ============================================
+# COPY assets/wallpapers/romos-wallpaper.png \
+#   /usr/share/wallpapers/RomOS/contents/images/1920x1080.png
+
+# ============================================
+# RUN CUSTOM BUILD SCRIPT
+# ============================================
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
     /ctx/build.sh
 
-### LINTING
-# Verify final image and contents are correct
+# ============================================
+# VALIDATION
+# ============================================
 RUN bootc container lint
